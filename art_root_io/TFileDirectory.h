@@ -6,9 +6,14 @@
 
 #include "TDirectory.h"
 
+#include "ROOT/RNTuple.hxx"
+#include "ROOT/RNTupleModel.hxx"
+#include "ROOT/RNTupleWriter.hxx"
+
 #include <functional>
 #include <map>
 #include <mutex>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -19,10 +24,37 @@ namespace art {
   // There are no public constructors, so can only be made by derived classes.
   class TFileDirectory {
   public:
+    virtual ~TFileDirectory() = default;
     // Make new ROOT object of type T using args. It will be made in the current
     // directory, as established with a call to cd.
     template <typename T, typename... ARGS>
     T* make(ARGS&&... args) const;
+
+    template <typename... Args>
+    std::unique_ptr<ROOT::Experimental::RNTupleWriter> make_rntuple(
+        std::unique_ptr<ROOT::Experimental::RNTupleModel> model,
+        std::string_view ntupleName,
+        Args&&... args) const 
+    {
+      // 1. Change internal gDirectory context to the module's subfolder
+      cd();
+
+      // 2. Cast gDirectory to TFile* and dereference
+      TFile* file = dynamic_cast<TFile*>(gDirectory);
+      if (!file) {
+        throw std::runtime_error("Could not cast gDirectory to TFile");
+      }
+      auto writer = ROOT::Experimental::RNTupleWriter::Append(
+          std::move(model),
+          ntupleName,
+          *file // Anchor inside the directory set by cd()
+      );
+
+      // 3. Register lifecycle hook
+      registerRNTupleWriter(writer.get());
+
+      return writer;
+    }
 
     // Make and register a new ROOT object of type T, giving it the specified
     // name and title, using args. The type must be registerable, and must
@@ -41,6 +73,11 @@ namespace art {
     // an additional dir, and with path being the absolute path of this one.
     TFileDirectory mkdir(std::string const& dir,
                          std::string const& descr = "") const;
+
+    // Virtual method to register RNTuple writers (overridden in TFileService)
+    virtual void registerRNTupleWriter(ROOT::Experimental::RNTupleWriter* writer) const {
+      (void)writer; // Suppress unused parameter warning
+    }
 
   protected:
     using Callback_t = std::function<void()>;

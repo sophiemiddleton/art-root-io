@@ -14,6 +14,10 @@
 #include "fhiclcpp/types/OptionalTable.h"
 #include "fhiclcpp/types/TableFragment.h"
 
+#include "ROOT/RNTuple.hxx"
+#include "ROOT/RNTupleModel.hxx"
+#include "ROOT/RNTupleWriter.hxx"
+
 #include <chrono>
 #include <string>
 
@@ -25,7 +29,7 @@ namespace art {
 
   class TFileService : public TFileDirectory {
   public:
-    static constexpr const char* default_tmpDir = "<parent-path-of-filename>";
+    static constexpr char const* default_tmpDir = "<parent-path-of-filename>";
     using Callback_t = TFileDirectory::Callback_t;
 
     struct Config {
@@ -57,11 +61,22 @@ placeholders as described at:
     template <typename T>
     void registerFileSwitchCallback(T* provider, void (T::*)());
 
+    void registerRNTupleWriter(ROOT::Experimental::RNTupleWriter* writer) const override {
+      rntupleWriters_.push_back(writer);
+    }
+
     TFile&
     file() const
     {
       std::lock_guard lock{mutex_};
       return *file_;
+    }
+
+    // Pre-Close Hook called before art closes the ROOT TFile
+    void postProcessEvents() {
+      // RNTuple writers will be automatically flushed and destroyed when the
+      // file is closed. We clear the list to release our references.
+      rntupleWriters_.clear();
     }
 
   private:
@@ -93,6 +108,7 @@ placeholders as described at:
     ClosingCriteria fileSwitchCriteria_{ClosingCriteria::Config{}};
     OutputFileStatus status_{OutputFileStatus::Closed};
     FileProperties fp_{};
+    mutable std::vector<ROOT::Experimental::RNTupleWriter*> rntupleWriters_;
   };
 
   template <typename T>
