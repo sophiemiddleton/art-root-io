@@ -13,11 +13,9 @@
 #include "fhiclcpp/types/Name.h"
 #include "fhiclcpp/types/OptionalTable.h"
 #include "fhiclcpp/types/TableFragment.h"
-
 #include "ROOT/RNTuple.hxx"
 #include "ROOT/RNTupleModel.hxx"
 #include "ROOT/RNTupleWriter.hxx"
-
 #include <chrono>
 #include <string>
 
@@ -29,7 +27,7 @@ namespace art {
 
   class TFileService : public TFileDirectory {
   public:
-    static constexpr char const* default_tmpDir = "<parent-path-of-filename>";
+    static constexpr const char* default_tmpDir = "<parent-path-of-filename>";
     using Callback_t = TFileDirectory::Callback_t;
 
     struct Config {
@@ -60,8 +58,8 @@ placeholders as described at:
     void registerFileSwitchCallback(Callback_t);
     template <typename T>
     void registerFileSwitchCallback(T* provider, void (T::*)());
-
-    void registerRNTupleWriter(ROOT::Experimental::RNTupleWriter* writer) const override {
+    
+    void registerRNTupleWriter(ROOT::Experimental::RNTupleWriter* writer) const {
       rntupleWriters_.push_back(writer);
     }
 
@@ -71,11 +69,11 @@ placeholders as described at:
       std::lock_guard lock{mutex_};
       return *file_;
     }
-
-    // Pre-Close Hook called before art closes the ROOT TFile
+    
     void postProcessEvents() {
-      // RNTuple writers will be automatically flushed and destroyed when the
-      // file is closed. We clear the list to release our references.
+      // RNTuple writers are flushed automatically when destroyed,
+      // so we just clear the vector. The unique_ptrs held by modules
+      // will keep writers alive until module cleanup.
       rntupleWriters_.clear();
     }
 
