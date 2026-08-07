@@ -38,20 +38,17 @@ namespace art {
     {
       std::lock_guard lock{mutex_};
       detail::RootDirectorySentry rds;
-      // 1. Change internal gDirectory context to the module's subfolder
-      cd();
 
-      // 2. Use the TFile* member that's already part of TFileDirectory
+      cd();
       if (!file_) {
         throw std::runtime_error("TFile pointer is null in TFileDirectory");
       }
       auto writer = ROOT::Experimental::RNTupleWriter::Append(
           std::move(model),
           ntupleName,
-          *file_ // Anchor inside the TFile
+          *file_
       );
 
-      // 3. Register lifecycle hook
       registerRNTupleWriter(writer.get());
 
       return writer;
