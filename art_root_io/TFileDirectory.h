@@ -37,15 +37,21 @@ namespace art {
         Args&&... args) const 
     {
       std::lock_guard lock{mutex_};
-      detail::RootDirectorySentry rds;
-
-      cd();
+      
       if (!file_) {
         throw std::runtime_error("TFile pointer is null in TFileDirectory");
       }
+      
+      std::string fullNtupleName;
+      if (!dir_.empty()) {
+        fullNtupleName = dir_ + "/" + std::string(ntupleName);
+      } else {
+        fullNtupleName = std::string(ntupleName);
+      }
+      
       auto writer = ROOT::Experimental::RNTupleWriter::Append(
           std::move(model),
-          ntupleName,
+          fullNtupleName,
           *file_
       );
 
