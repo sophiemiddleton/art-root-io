@@ -71,9 +71,6 @@ placeholders as described at:
     }
     
     void postProcessEvents() {
-      // RNTuple writers are flushed automatically when destroyed,
-      // so we just clear the vector. The unique_ptrs held by modules
-      // will keep writers alive until module cleanup.
       rntupleWriters_.clear();
     }
 
